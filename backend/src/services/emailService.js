@@ -1,6 +1,6 @@
 
 import crypto from 'node:crypto';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 import EmailNotification from '../models/EmailNotification.js';
 
@@ -16,20 +16,19 @@ import { loginGreeting } from './emailTemplates/loginGreeting.js';
 // Validate email addresses.
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Gmail SMTP transporter.
-export const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_APP_PASSWORD
+// Resend email client.
+function getResendClient() {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error('RESEND_API_KEY is not configured.');
   }
-});
+
+  return new Resend(process.env.RESEND_API_KEY);
+}
 
 // Check email configuration.
 export function isEmailConfigured() {
   return Boolean(
-    process.env.EMAIL_USER &&
-    process.env.EMAIL_APP_PASSWORD &&
+    process.env.RESEND_API_KEY &&
     process.env.EMAIL_FROM
   );
 }
@@ -79,7 +78,7 @@ async function reserveNotification(eventKey) {
   }
 }
 
-// Send an email through Gmail SMTP.
+// Send an email through Resend API.
 export async function sendNotification({
   eventKey,
   to,
@@ -99,7 +98,7 @@ export async function sendNotification({
 
   if (!isEmailConfigured()) {
     throw new Error(
-      'Gmail email delivery is not configured. Check EMAIL_USER, EMAIL_APP_PASSWORD and EMAIL_FROM.'
+      'Resend email delivery is not configured. Check RESEND_API_KEY and EMAIL_FROM.'
     );
   }
 
@@ -113,13 +112,19 @@ export async function sendNotification({
   }
 
   try {
-    await transporter.sendMail({
+    const resend = getResendClient();
+
+    const { data, error } = await resend.emails.send({
       from: process.env.EMAIL_FROM,
       to,
       subject,
       text,
       html
     });
+
+    if (error) {
+      throw new Error(error.message || 'Resend email delivery failed.');
+    }
 
     try {
       await EmailNotification.updateOne(
@@ -138,18 +143,14 @@ export async function sendNotification({
 
     return {
       sent: true,
-      duplicate: false
+      duplicate: false,
+      messageId: data?.id
     };
 
   } catch (error) {
-    // Log the actual SMTP error for debugging.
-    console.error('Gmail SMTP delivery error:', {
+    console.error('Resend email delivery error:', {
       eventKey,
-      message: error.message,
-      code: error.code,
-      command: error.command,
-      responseCode: error.responseCode,
-      response: error.response
+      message: error.message
     });
 
     try {
@@ -303,7 +304,7 @@ export function generatePasswordResetOtp() {
   return crypto.randomInt(100000, 1000000).toString();
 }
 
-// New six-digit password reset OTP email.
+// Password reset OTP email.
 export function sendPasswordResetOtpEmail(email, otp, eventId) {
   return sendNotification({
     eventKey: `password-reset-otp:${eventId}`,
