@@ -63,8 +63,10 @@ export default function Dashboard() {
     .filter(donation => donation.type === 'money')
     .reduce((total, donation) => total + Number(donation.amount || 0), 0);
   const goodsCount = donations.filter(donation => donation.type === 'goods').length;
-  const visibleDonations = donations.filter(donation => donation.status !== 'pledged');
   const role = user?.role;
+  const visibleDonations = role === 'ngo'
+    ? donations.filter(donation => donation.type === 'goods')
+    : donations.filter(donation => donation.status !== 'pledged');
 
   return (
     <main className="form-page">
@@ -129,7 +131,9 @@ export default function Dashboard() {
             <Link className="btn btn-outline btn-small" to="/requests">Explore requests <ArrowRight size={15}/></Link>
           </div>
           {loading ? <p className="muted">Loading donation activity…</p> : visibleDonations.length === 0 ? (
-            <p className="muted">{donations.length === 0 ? 'No donation records yet.' : 'Pledged records are hidden here; donation history is retained.'}</p>
+            <p className="muted">{role === 'ngo'
+              ? 'No goods donations are assigned to your NGO yet.'
+              : donations.length === 0 ? 'No donation records yet.' : 'Pledged records are hidden here; donation history is retained.'}</p>
           ) : visibleDonations.map(donation => (
             <article className="admin-item" key={donation._id}>
               <div className="admin-item-head">
