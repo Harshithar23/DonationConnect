@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DonationConnect Demo Receipt</title>
+  <style>
+    body { margin: 0; background: #f3f5f1; color: #17231c; font-family: Arial, sans-serif; }
+    main { width: min(760px, calc(100% - 32px)); margin: 32px auto; background: white; border: 1px solid #dbe2dc; border-radius: 12px; overflow: hidden; }
+    header { background: #183d2b; color: white; padding: 28px 36px; }
+    header h1 { margin: 6px 0 0; font-family: Georgia, serif; font-size: 34px; }
+    .demo { display: inline-block; margin-top: 10px; background: #f1c75b; color: #17231c; padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    section { padding: 28px 36px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; border-bottom: 1px solid #e5e8e5; padding-bottom: 22px; }
+    .meta span { display: block; color: #68736b; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+    .meta strong { display: block; margin-top: 5px; overflow-wrap: anywhere; }
+    .confirmed { margin: 24px 0; padding: 16px; border-left: 4px solid #2d8054; background: #edf7f1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 8px; border-bottom: 1px solid #e5e8e5; text-align: left; }
+    th { color: #68736b; font-size: 12px; text-transform: uppercase; }
+    footer { padding: 18px 36px 28px; color: #68736b; font-size: 12px; }
+    @media (max-width: 600px) { .meta { grid-template-columns: 1fr; } header, section, footer { padding-left: 22px; padding-right: 22px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span>DonationConnect</span>
+      <h1>Goods Donation Receipt</h1>
+      <span class="demo">DEMO RECEIPT — NOT AN OFFICIAL DOCUMENT</span>
+    </header>
+    <section>
+      <div class="meta">
+        <div><span>Donation reference</span><strong id="donation">Demo donation</strong></div>
+        <div><span>NGO</span><strong id="ngo">Demo NGO</strong></div>
+        <div><span>Status</span><strong>Completed</strong></div>
+        <div><span>Date</span><strong id="date"></strong></div>
+      </div>
+      <div class="confirmed"><strong>Demo confirmation:</strong> The goods donation handover milestone is complete.</div>
+      <table>
+        <thead><tr><th>Item</th><th>Quantity</th></tr></thead>
+        <tbody id="items"><tr><td colspan="2">Demo item</td></tr></tbody>
+      </table>
+    </section>
+    <footer>This receipt is a demonstration reference for the DonationConnect prototype. It is not proof of a real donation or independent delivery verification.</footer>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.getElementById('donation').textContent = params.get('donation') || 'Demo donation';
+    document.getElementById('ngo').textContent = params.get('ngo') || 'Demo NGO';
+    document.getElementById('date').textContent = new Date().toLocaleDateString();
+    const items = params.getAll('item');
+    const quantities = params.getAll('quantity');
+    const rows = items.map((item, index) =>
+      '<tr><td>' + item.replace(/[<>&"]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;'}[char])) + '</td><td>' +
+      (quantities[index] || '').replace(/[<>&"]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;'}[char]) || '1') + '</td></tr>'
+    );
+    document.getElementById('items').innerHTML = rows.join('') || '<tr><td>Demo item</td><td>1</td></tr>';
+  </script>
+</body>
+</html>

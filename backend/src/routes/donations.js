@@ -15,7 +15,11 @@ const schema = z.object({ ngoId: objectIdSchema, requestId: objectIdSchema.optio
   if (data.type === 'goods' && data.amount !== undefined) context.addIssue({ code: 'custom', message: 'Goods pledges cannot include a money amount.', path: ['amount'] });
   if (data.type === 'goods' && (!data.items?.length || !data.pickup)) context.addIssue({ code: 'custom', message: 'Goods pledges require items and pickup details.', path: ['items'] });
 });
-const secureReceiptUrl = z.string().url().refine(url => url.toLowerCase().startsWith('https://'), 'Receipt URLs must use HTTPS.');
+const secureReceiptUrl = z.string().url().refine(url => {
+  const normalized = url.toLowerCase();
+  if (normalized.startsWith('https://')) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(normalized);
+}, 'Receipt URLs must use HTTPS, or HTTP only for local loopback development.');
 const trackingSchema = z.object({
   status: z.enum(['pickup_scheduled', 'collected', 'received', 'completed', 'disputed', 'cancelled']),
   note: z.string().trim().min(3).max(1000),

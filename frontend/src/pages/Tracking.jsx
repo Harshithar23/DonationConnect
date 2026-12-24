@@ -84,6 +84,17 @@ export default function Tracking() {
     }
   }
 
+  function useDemoReceipt() {
+    const params = new URLSearchParams();
+    params.set('donation', donation._id);
+    params.set('ngo', donation.ngo?.legalName || 'Demo NGO');
+    (donation.items || []).forEach(item => {
+      params.append('item', item.name);
+      params.append('quantity', `${item.quantity} ${item.unit || 'items'}`);
+    });
+    setReceiptUrl(`${window.location.origin}/demo-receipt.html?${params.toString()}`);
+  }
+
   if (error && !donation) {
     return <main className="form-page"><div className="container narrow"><div className="form-alert" role="alert">{error}</div><Link to="/dashboard" className="text-link">Back to dashboard</Link></div></main>;
   }
@@ -171,6 +182,9 @@ export default function Tracking() {
                 <label>Receipt reference {nextStatus === 'completed' ? <span className="required-mark" aria-hidden="true">*</span> : <span className="optional">(optional)</span>}
                   <input type="url" required={nextStatus === 'completed'} value={receiptUrl} onChange={event => setReceiptUrl(event.target.value)} placeholder="https://…"/>
                 </label>
+                {nextStatus === 'completed' && (
+                  <button className="btn btn-outline btn-small" type="button" onClick={useDemoReceipt}>Use demo receipt</button>
+                )}
                 <span className="field-help">Use an HTTPS reference. Keep sensitive documents in access-controlled storage.</span>
                 <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save timeline update'}</button>
               </form>
