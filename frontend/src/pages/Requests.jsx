@@ -71,7 +71,7 @@ export function Requests() {
                 <div className="request-card-content">
                   <div className="request-card-status">
                     <div className="verified-label"><ShieldCheck size={14}/> Admin-approved NGO profile</div>
-                    {request.status === 'reserved' && <span className="pledge-status">Pledge in progress</span>}
+                    {request.status === 'reserved' && <span className="pledge-status">Pledges in progress</span>}
                   </div>
                   <h2>{request.title}</h2>
                   <p>{request.description}</p>
@@ -80,8 +80,7 @@ export function Requests() {
                     <span><MapPin size={13}/>{request.location?.city || 'Location not listed'}</span>
                   </div>
                   {request.donationType !== 'goods' && <div className="funding"><div><span>Target</span><strong>₹{(request.targetAmount || 0).toLocaleString('en-IN')}</strong><small>Money contributions are pledge records only; no online payment is processed.</small></div></div>}
-                  {request.status === 'reserved' ?
-                    <button className="btn btn-outline request-donate" type="button" disabled>Pledge already in progress</button> :
+                  {['approved', 'reserved'].includes(request.status) &&
                     <Link className="btn btn-primary request-donate" to={`/donate/${request._id}`}>Support this need <ArrowRight size={16}/></Link>
                   }
                 </div>
@@ -212,7 +211,18 @@ export function Donate() {
         setNgos(ngoResult.ngos || []);
         if (requestResult?.request) {
           setSelectedRequest(requestResult.request);
-          setForm(current => ({ ...current, ngoId: requestResult.request.ngo?._id || '', requestId, type: user?.role === 'individual' ? 'money' : 'goods' }));
+          const goodsItems = (requestResult.request.goodsNeeded || []).map(item => ({
+            name: item.item,
+            quantity: Math.max(0, item.quantity - (item.quantityPledged || 0)),
+            unit: item.unit || 'items'
+          })).filter(item => item.quantity > 0);
+          setForm(current => ({
+            ...current,
+            ngoId: requestResult.request.ngo?._id || '',
+            requestId,
+            type: user?.role === 'individual' ? 'money' : 'goods',
+            items: goodsItems.length ? goodsItems : current.items
+          }));
         }
       })
       .catch(loadError => setError(loadError.message))
@@ -275,16 +285,16 @@ export function Donate() {
             <p><strong>Reference:</strong> {donation._id}</p>
             <Link className="btn btn-primary" to={`/tracking/${donation._id}`}>View donation tracking <ArrowRight size={17}/></Link>
           </section>
-        ) : selectedRequest?.status === 'reserved' ? (
-          <div className="pledge-panel">
-            <div className="notice-icon"><Heart/></div>
-            <h2>This need already has a donor</h2>
-            <p>A donor has pledged to support this request. New pledges are not accepted while that donation is in progress.</p>
-            <Link to="/requests" className="btn btn-outline">Back to Explore Needs</Link>
-          </div>
         ) : (
           <form className="surface-form" onSubmit={submit}>
             {selectedRequest && <div className="selected-request"><strong>Supporting: {selectedRequest.title}</strong><span>{selectedRequest.ngo?.legalName}</span></div>}
+            {selectedRequest && form.type === 'goods' && (
+              <div className="field-help">
+                Remaining goods needed: {(selectedRequest.goodsNeeded || []).map(item =>
+                  `${item.item} — ${Math.max(0, item.quantity - (item.quantityPledged || 0))} ${item.unit || 'items'}`
+                ).join('; ') || 'No remaining goods'}
+              </div>
+            )}
             <label>Choose approved NGO <span className="required-mark" aria-hidden="true">*</span><select required value={form.ngoId} onChange={event => setForm({ ...form, ngoId: event.target.value })}><option value="">Select organization</option>{ngos.map(ngo => <option key={ngo._id} value={ngo._id}>{ngo.legalName}</option>)}</select></label>
             <label>Pledge type<select value={form.type} disabled><option value="money">Money pledge (individual donors only)</option><option value="goods">Goods pledge (company and organization donors)</option></select></label>
             {form.type === 'money' ? (

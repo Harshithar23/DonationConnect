@@ -40,15 +40,20 @@ router.post('/', authenticate, allowRoles('individual','company','organization')
       request = await DonationRequest.findOne({ _id: data.requestId, ngo: ngo._id, deletedAt: { $exists: false } });
       if (!request) return res.status(400).json({ message: 'Donation request not found for this NGO.' });
       if (request.deadline && request.deadline <= new Date()) return res.status(409).json({ message: 'This donation request has expired.' });
-      if (request.status === 'reserved') return res.status(409).json({ message: 'Another donor has already pledged to this need.' });
-      if (request.status !== 'approved') return res.status(400).json({ message: 'This donation request is no longer accepting pledges.' });
+      if (!['approved', 'reserved'].includes(request.status)) return res.status(400).json({ message: 'This donation request is no longer accepting pledges.' });
       if (request.donationType !== 'both' && request.donationType !== data.type) return res.status(400).json({ message: `This request accepts ${request.donationType} donations only.` });
-      request = await DonationRequest.findOneAndUpdate(
-        { _id: request._id, status: 'approved' },
-        { $set: { status: 'reserved' } },
-        { new: true }
-      );
-      if (!request) return res.status(409).json({ message: 'Another donor has already pledged to this need.' });
+      if (data.type === 'goods') {
+        for (const item of data.items || []) {
+          const needed = request.goodsNeeded.find(neededItem =>
+            neededItem.item.trim().toLowerCase() === item.name.trim().toLowerCase()
+          );
+          if (!needed) return res.status(400).json({ message: `The request does not include ${item.name}.` });
+          const remaining = needed.quantity - (needed.quantityPledged || 0);
+          if (item.quantity > remaining) {
+            return res.status(409).json({ message: `Only ${remaining} ${needed.unit || 'items'} of ${needed.item} remain for this request.` });
+          }
+        }
+      }
     }
 
     const donation = new Donation({
@@ -71,15 +76,24 @@ router.post('/', authenticate, allowRoles('individual','company','organization')
       await donation.save();
     } catch (error) {
       if (request) {
-        const rollback = await DonationRequest.updateOne(
-          { _id: request._id, status: 'reserved' },
-          { $set: { status: 'approved' } }
-        );
-        if (rollback.modifiedCount !== 1) {
-          throw new Error('Donation creation failed and the need reservation could not be released.');
-        }
+        throw new Error('Donation creation failed.');
       }
       throw error;
+    }
+
+    if (request && data.type === 'goods') {
+      for (const item of data.items || []) {
+        const needed = request.goodsNeeded.find(neededItem =>
+          neededItem.item.trim().toLowerCase() === item.name.trim().toLowerCase()
+        );
+        needed.quantityPledged = (needed.quantityPledged || 0) + item.quantity;
+      }
+      if (request.goodsNeeded.every(item => (item.quantityPledged || 0) >= item.quantity)) {
+        request.status = 'fulfilled';
+      } else if (request.status === 'approved') {
+        request.status = 'reserved';
+      }
+      await request.save();
     }
 
     notifyDonationCreated({ user: req.user, donation: { ...donation.toObject(), request } });

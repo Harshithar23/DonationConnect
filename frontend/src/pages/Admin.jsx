@@ -10,6 +10,7 @@ export default function Admin() {
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
+  const [expandedNgoId, setExpandedNgoId] = useState('');
 
   async function load() {
     setError('');
@@ -35,20 +36,33 @@ export default function Admin() {
   }, []);
 
   async function decideNgo(id, decision) {
+    let notes = '';
+    if (decision === 'rejected') {
+      notes = 'Please provide valid registration evidence and resubmit.';
+    }
     setBusy(`ngo:${id}`);
     setError('');
     setNotice('');
     try {
       await api(`/ngos/admin/${id}/decision`, {
         method: 'PATCH',
-        body: JSON.stringify({ decision, notes: decision === 'rejected' ? 'Please provide valid registration evidence and resubmit.' : '' })
+        body: JSON.stringify({ decision, notes })
       });
-      setNotice(`NGO marked ${decision}.`);
+      setNotice(decision === 'under_review'
+        ? 'NGO moved to more review.'
+        : `NGO marked ${decision}.`);
       await load();
     } catch (decisionError) {
       setError(decisionError.message);
     } finally {
       setBusy('');
+    }
+  }
+
+  async function showNgoReviewDetails(ngo) {
+    setExpandedNgoId(current => current === ngo._id ? '' : ngo._id);
+    if (ngo.verificationStatus !== 'under_review') {
+      await decideNgo(ngo._id, 'under_review');
     }
   }
 
@@ -112,13 +126,26 @@ export default function Admin() {
           <div className="card-heading"><div><span className="eyebrow eyebrow-green">ORGANIZATION CHECKS</span><h2>NGO registrations</h2></div><span className="pill">{ngos.length} pending</span></div>
           {loading && ngos.length === 0 ? <p className="muted">Loading NGO reviews…</p> : ngos.length === 0 ? <p className="muted">No NGO registrations awaiting review.</p> : ngos.map(ngo => (
             <article className="admin-item" key={ngo._id}>
-              <div className="admin-item-head"><div className="admin-item-icon"><ShieldAlert/></div><div><strong>{ngo.legalName}</strong><small>{ngo.user?.name} · {ngo.user?.email}</small></div><span className={`risk-pill ${ngo.riskScore >= 40 ? 'risk-high' : 'risk-review'}`}>Risk score {ngo.riskScore}/100</span></div>
+              <div className="admin-item-head"><div className="admin-item-icon"><ShieldAlert/></div><div><strong>{ngo.legalName}</strong><small>{ngo.user?.name} · {ngo.user?.email}</small>{ngo.verificationStatus === 'under_review' && <small>More review requested</small>}</div><span className={`risk-pill ${ngo.riskScore >= 40 ? 'risk-high' : 'risk-review'}`}>Risk score {ngo.riskScore}/100</span></div>
               <div className="admin-item-details"><span>Type: {ngo.registrationType}</span><span>Registration: {ngo.registrationNumber}</span><span>Address: {ngo.registeredAddress}</span></div>
+              {ngo.verificationNotes && <div className="risk-flags">Review notes: {ngo.verificationNotes}</div>}
               {ngo.documents?.length > 0 && <div className="admin-doc-links">{ngo.documents.map((document, index) => <a href={document.fileUrl} target="_blank" rel="noreferrer" key={`${document.kind}-${index}`}>Review {document.kind.replaceAll('_', ' ')} ↗</a>)}</div>}
               {ngo.riskFlags?.length > 0 && <div className="risk-flags">Profile check flags: {ngo.riskFlags.join(' · ')}</div>}
+              {expandedNgoId === ngo._id && (
+                <div className="ngo-review-details">
+                  <h3>Additional NGO details</h3>
+                  <div className="admin-item-details">
+                    <span>Registration authority: {ngo.registrationAuthority || 'Not provided'}</span>
+                    <span>Website: {ngo.website || 'Not provided'}</span>
+                    <span>Cause areas: {ngo.causeAreas?.length ? ngo.causeAreas.join(', ') : 'Not provided'}</span>
+                    <span>Account created: {ngo.user?.createdAt ? new Date(ngo.user.createdAt).toLocaleString() : 'Not available'}</span>
+                    <span>Profile submitted: {ngo.createdAt ? new Date(ngo.createdAt).toLocaleString() : 'Not available'}</span>
+                  </div>
+                </div>
+              )}
               <div className="admin-actions">
                 <button className="btn btn-primary btn-small" onClick={() => decideNgo(ngo._id, 'approved')} disabled={busy === `ngo:${ngo._id}`}><CheckCircle2 size={15}/> Approve</button>
-                <button className="btn btn-outline btn-small" onClick={() => decideNgo(ngo._id, 'under_review')} disabled={busy === `ngo:${ngo._id}`}><Clock3 size={15}/> More review</button>
+                <button className="btn btn-outline btn-small" onClick={() => showNgoReviewDetails(ngo)} disabled={busy === `ngo:${ngo._id}`}><Clock3 size={15}/> {expandedNgoId === ngo._id ? 'Hide details' : 'More review'}</button>
                 <button className="btn btn-danger btn-small" onClick={() => decideNgo(ngo._id, 'rejected')} disabled={busy === `ngo:${ngo._id}`}><XCircle size={15}/> Reject</button>
               </div>
             </article>
