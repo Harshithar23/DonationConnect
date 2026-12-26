@@ -20,6 +20,14 @@ router.patch('/me', authenticate, allowRoles('ngo'), async (req, res, next) => {
   } catch(e) { if (e instanceof z.ZodError) return res.status(400).json({ message: 'Invalid NGO profile.', details: e.issues }); next(e); }
 });
 router.get('/admin/review', authenticate, allowRoles('admin'), async (req, res, next) => { try { const ngos = await NGO.find({ verificationStatus: { $in: ['pending','under_review'] } }).populate('user','name email createdAt').sort({ createdAt: 1 }); res.json({ ngos }); } catch(e) { next(e); } });
+router.get('/admin/status/:status', authenticate, allowRoles('admin'), async (req, res, next) => {
+  try {
+    const allowedStatuses = ['pending', 'under_review', 'approved', 'rejected', 'suspended'];
+    if (!allowedStatuses.includes(req.params.status)) return res.status(400).json({ message: 'Invalid NGO status.' });
+    const ngos = await NGO.find({ verificationStatus: req.params.status }).populate('user', 'name email createdAt').sort({ createdAt: -1 });
+    res.json({ ngos });
+  } catch(e) { next(e); }
+});
 router.patch('/admin/:id/decision', authenticate, allowRoles('admin'), async (req, res, next) => {
   try {
     const parsed = z.object({ decision: z.enum(['approved','rejected','under_review','suspended']), notes: z.string().trim().max(2000).optional() }).safeParse(req.body);

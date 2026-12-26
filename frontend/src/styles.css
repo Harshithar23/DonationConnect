@@ -10,6 +10,7 @@
 
 .admin-doc-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.admin-doc-links a{font-size:10px;color:#236747;text-decoration:underline;text-underline-offset:3px}
 .nav-admin{display:inline-flex;align-items:center;gap:6px}
+.metric-card-button{border:1px solid #e5e9e1;text-align:left;font-family:inherit;color:inherit}.metric-card-button:hover{border-color:#b7cbbd;background:#fafcf8}.metric-card-button small{display:block;font-size:9px;color:#758177;margin-top:7px}.approved-ngo-list{margin-bottom:22px}
 .ngo-review-details{margin-top:14px;padding:14px;border:1px solid #dfe7dd;border-radius:9px;background:#f8faf6}.ngo-review-details h3{font-family:Manrope,sans-serif;font-size:13px;margin:0 0 8px}.ngo-review-details .admin-item-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .donation-amounts{display:grid;gap:12px;min-width:0;margin:0;padding:16px;border:1px solid #e3e8df;border-radius:10px}
 .donation-amounts legend{padding:0 6px;color:#394d41;font-size:12px;font-weight:700}

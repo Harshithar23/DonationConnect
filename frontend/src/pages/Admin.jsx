@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 
 export default function Admin() {
   const [ngos, setNgos] = useState([]);
+  const [approvedNgos, setApprovedNgos] = useState([]);
   const [requests, setRequests] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState('');
@@ -11,17 +12,20 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [expandedNgoId, setExpandedNgoId] = useState('');
+  const [showApprovedNgos, setShowApprovedNgos] = useState(false);
 
   async function load() {
     setError('');
     setLoading(true);
     try {
-      const [ngoResult, requestResult, overview] = await Promise.all([
+      const [ngoResult, approvedNgoResult, requestResult, overview] = await Promise.all([
         api('/ngos/admin/review'),
+        api('/ngos/admin/status/approved'),
         api('/requests/admin/review'),
         api('/admin/overview')
       ]);
       setNgos(ngoResult.ngos || []);
+      setApprovedNgos(approvedNgoResult.ngos || []);
       setRequests(requestResult.requests || []);
       setMetrics(overview.metrics);
     } catch (loadError) {
@@ -110,9 +114,16 @@ export default function Admin() {
           <>
             <div className="metric-grid">
               <div className="metric-card"><span>Total users</span><strong>{metrics.users}</strong></div>
-              <div className="metric-card"><span>NGOs pending review</span><strong>{metrics.ngosPending}</strong></div>
-              <div className="metric-card"><span>Approved NGOs</span><strong>{metrics.ngosApproved}</strong></div>
-              <div className="metric-card"><span>Requests pending review</span><strong>{metrics.requestsPending}</strong></div>
+              <button type="button" className="metric-card metric-card-button" onClick={() => document.getElementById('ngo-review-queue')?.scrollIntoView({ behavior: 'smooth' })}><span>NGOs pending review</span><strong>{metrics.ngosPending}</strong><small>Click to view organizations</small></button>
+              <button
+                type="button"
+                className="metric-card metric-card-button"
+                onClick={() => setShowApprovedNgos(current => !current)}
+                aria-expanded={showApprovedNgos}
+              >
+                <span>Approved NGOs</span><strong>{metrics.ngosApproved}</strong><small>Click to view organizations</small>
+              </button>
+              <button type="button" className="metric-card metric-card-button" onClick={() => document.getElementById('request-review-queue')?.scrollIntoView({ behavior: 'smooth' })}><span>Requests pending review</span><strong>{metrics.requestsPending}</strong><small>Click to view requests</small></button>
               <div className="metric-card"><span>Money pledges (INR)</span><strong>₹{Number(metrics.moneyPledges?.amountINR || 0).toLocaleString('en-IN')}</strong><small>{metrics.moneyPledges?.count || 0} pledge records · no payments processed</small></div>
               <div className="metric-card"><span>Goods pledges</span><strong>{metrics.goodsPledges || 0}</strong></div>
             </div>
@@ -121,8 +132,36 @@ export default function Admin() {
             </div>
           </>
         )}
+        {showApprovedNgos && (
+          <section className="dashboard-card admin-queue approved-ngo-list">
+            <div className="card-heading">
+              <div><span className="eyebrow eyebrow-green">VERIFIED ORGANIZATIONS</span><h2>Approved NGOs</h2></div>
+              <span className="pill">{approvedNgos.length} approved</span>
+            </div>
+            {approvedNgos.length === 0 ? <p className="muted">No approved NGOs yet.</p> : approvedNgos.map(ngo => (
+              <article className="admin-item" key={ngo._id}>
+                <div className="admin-item-head">
+                  <div className="admin-item-icon"><ShieldAlert/></div>
+                  <div>
+                    <strong>{ngo.legalName}</strong>
+                    <small>{ngo.user?.name} · {ngo.user?.email}</small>
+                    {ngo.registrationNumber && <small>Registration: {ngo.registrationNumber}</small>}
+                  </div>
+                  <span className="risk-pill status-completed">Approved</span>
+                </div>
+                <div className="admin-item-details">
+                  <span>Type: {ngo.registrationType || 'Not provided'}</span>
+                  <span>Authority: {ngo.registrationAuthority || 'Not provided'}</span>
+                  <span>Address: {ngo.registeredAddress || 'Not provided'}</span>
+                  <span>Website: {ngo.website || 'Not provided'}</span>
+                  <span>Cause areas: {ngo.causeAreas?.length ? ngo.causeAreas.join(', ') : 'Not provided'}</span>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
         {loading && !metrics && <p className="muted">Loading dashboard metrics…</p>}
-        <section className="dashboard-card admin-queue">
+        <section id="ngo-review-queue" className="dashboard-card admin-queue">
           <div className="card-heading"><div><span className="eyebrow eyebrow-green">ORGANIZATION CHECKS</span><h2>NGO registrations</h2></div><span className="pill">{ngos.length} pending</span></div>
           {loading && ngos.length === 0 ? <p className="muted">Loading NGO reviews…</p> : ngos.length === 0 ? <p className="muted">No NGO registrations awaiting review.</p> : ngos.map(ngo => (
             <article className="admin-item" key={ngo._id}>
@@ -151,7 +190,7 @@ export default function Admin() {
             </article>
           ))}
         </section>
-        <section className="dashboard-card admin-queue">
+        <section id="request-review-queue" className="dashboard-card admin-queue">
           <div className="card-heading"><div><span className="eyebrow eyebrow-green">REQUEST MODERATION</span><h2>Donation requests</h2></div><span className="pill">{requests.length} pending</span></div>
           {loading && requests.length === 0 ? <p className="muted">Loading request reviews…</p> : requests.length === 0 ? <p className="muted">No donation requests awaiting review.</p> : requests.map(request => (
             <article className="admin-item" key={request._id}>
