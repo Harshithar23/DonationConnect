@@ -6,6 +6,7 @@ export default function Admin() {
   const [ngos, setNgos] = useState([]);
   const [approvedNgos, setApprovedNgos] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [donations, setDonations] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -13,20 +14,23 @@ export default function Admin() {
   const [busy, setBusy] = useState('');
   const [expandedNgoId, setExpandedNgoId] = useState('');
   const [showApprovedNgos, setShowApprovedNgos] = useState(false);
+  const [pledgeDetail, setPledgeDetail] = useState('');
 
   async function load() {
     setError('');
     setLoading(true);
     try {
-      const [ngoResult, approvedNgoResult, requestResult, overview] = await Promise.all([
+      const [ngoResult, approvedNgoResult, requestResult, overview, donationResult] = await Promise.all([
         api('/ngos/admin/review'),
         api('/ngos/admin/status/approved'),
         api('/requests/admin/review'),
-        api('/admin/overview')
+        api('/admin/overview'),
+        api('/donations/mine')
       ]);
       setNgos(ngoResult.ngos || []);
       setApprovedNgos(approvedNgoResult.ngos || []);
       setRequests(requestResult.requests || []);
+      setDonations(donationResult.donations || []);
       setMetrics(overview.metrics);
     } catch (loadError) {
       setError(loadError.message);
@@ -113,7 +117,7 @@ export default function Admin() {
         {metrics && (
           <>
             <div className="metric-grid">
-              <div className="metric-card"><span>Total users</span><strong>{metrics.users}</strong></div>
+              <button type="button" className="metric-card metric-card-button" onClick={() => { window.location.assign('/admin/users'); }}><span>Total users</span><strong>{metrics.users}</strong><small>Click to view accounts</small></button>
               <button type="button" className="metric-card metric-card-button" onClick={() => document.getElementById('ngo-review-queue')?.scrollIntoView({ behavior: 'smooth' })}><span>NGOs pending review</span><strong>{metrics.ngosPending}</strong><small>Click to view organizations</small></button>
               <button
                 type="button"
@@ -124,13 +128,39 @@ export default function Admin() {
                 <span>Approved NGOs</span><strong>{metrics.ngosApproved}</strong><small>Click to view organizations</small>
               </button>
               <button type="button" className="metric-card metric-card-button" onClick={() => document.getElementById('request-review-queue')?.scrollIntoView({ behavior: 'smooth' })}><span>Requests pending review</span><strong>{metrics.requestsPending}</strong><small>Click to view requests</small></button>
-              <div className="metric-card"><span>Money pledges (INR)</span><strong>₹{Number(metrics.moneyPledges?.amountINR || 0).toLocaleString('en-IN')}</strong><small>{metrics.moneyPledges?.count || 0} pledge records · no payments processed</small></div>
-              <div className="metric-card"><span>Goods pledges</span><strong>{metrics.goodsPledges || 0}</strong></div>
+              <button type="button" className="metric-card metric-card-button" onClick={() => setPledgeDetail(current => current === 'money' ? '' : 'money')} aria-expanded={pledgeDetail === 'money'}><span>Money pledges (INR)</span><strong>₹{Number(metrics.moneyPledges?.amountINR || 0).toLocaleString('en-IN')}</strong><small>{metrics.moneyPledges?.count || 0} pledge records · click to view donors</small></button>
+              <button type="button" className="metric-card metric-card-button" onClick={() => setPledgeDetail(current => current === 'goods' ? '' : 'goods')} aria-expanded={pledgeDetail === 'goods'}><span>Goods pledges</span><strong>{metrics.goodsPledges || 0}</strong><small>Click to view donors and items</small></button>
             </div>
             <div className="admin-role-counts" aria-label="User counts by account role">
               {Object.entries(metrics.usersByRole || {}).map(([role, count]) => <span key={role}>{role}: <strong>{count}</strong></span>)}
             </div>
           </>
+        )}
+        {pledgeDetail && (
+          <section className="dashboard-card admin-queue approved-ngo-list">
+            <div className="card-heading">
+              <div><span className="eyebrow eyebrow-green">PLEDGE RECORDS</span><h2>{pledgeDetail === 'money' ? 'Money pledge donors' : 'Goods pledge donors'}</h2></div>
+              <span className="pill">{donations.filter(donation => donation.type === pledgeDetail).length} records</span>
+            </div>
+            {donations.filter(donation => donation.type === pledgeDetail).length === 0 ? <p className="muted">No {pledgeDetail} pledge records.</p> : donations.filter(donation => donation.type === pledgeDetail).map(donation => (
+              <article className="admin-item" key={donation._id}>
+                <div className="admin-item-head">
+                  <div className="admin-item-icon"><ShieldAlert/></div>
+                  <div>
+                    <strong>{donation.donor?.name || 'Donor not available'}</strong>
+                    <small>{donation.donor?.email || 'Email not available'}</small>
+                    <small>NGO: {donation.ngo?.legalName || 'Not available'}</small>
+                  </div>
+                  <span className="risk-pill risk-review">{pledgeDetail === 'money' ? `₹${Number(donation.amount || 0).toLocaleString('en-IN')}` : `${donation.items?.length || 0} item types`}</span>
+                </div>
+                {pledgeDetail === 'goods' && (
+                  <div className="admin-item-details">
+                    {(donation.items || []).map((item, index) => <span key={`${item.name}-${index}`}>{item.name}: {item.quantity} {item.unit || 'items'}</span>)}
+                  </div>
+                )}
+              </article>
+            ))}
+          </section>
         )}
         {showApprovedNgos && (
           <section className="dashboard-card admin-queue approved-ngo-list">
