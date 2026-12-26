@@ -84,15 +84,24 @@ export default function Tracking() {
     }
   }
 
-  function useDemoReceipt() {
+  function demoReceiptUrl() {
     const params = new URLSearchParams();
     params.set('donation', donation._id);
     params.set('ngo', donation.ngo?.legalName || 'Demo NGO');
+    params.set('donor', donation.donor?.name || user?.name || 'Demo donor');
     (donation.items || []).forEach(item => {
       params.append('item', item.name);
       params.append('quantity', `${item.quantity} ${item.unit || 'items'}`);
     });
-    setReceiptUrl(`${window.location.origin}/demo-receipt.html?${params.toString()}`);
+    return `${window.location.origin}/demo-receipt.html?${params.toString()}`;
+  }
+
+  function useDemoReceipt() {
+    setReceiptUrl(demoReceiptUrl());
+  }
+
+  function openDemoReceipt() {
+    window.open(demoReceiptUrl(), '_blank', 'noopener,noreferrer');
   }
 
   if (error && !donation) {
@@ -168,6 +177,9 @@ export default function Tracking() {
               </div>
             )}
             {donation.type === 'goods' && donation.receiptUrl && <a className="text-link" href={donation.receiptUrl} target="_blank" rel="noreferrer">View receipt reference ↗</a>}
+            {donation.type === 'goods' && (
+              <button className="btn btn-outline btn-small" type="button" onClick={openDemoReceipt}>Open demo receipt</button>
+            )}
             {canUpdateTimeline && (
               <form className="surface-form tracking-update-form" onSubmit={updateTracking}>
                 <h2>Update donation timeline</h2>

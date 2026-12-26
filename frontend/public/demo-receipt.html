@@ -32,6 +32,7 @@
     <section>
       <div class="meta">
         <div><span>Donation reference</span><strong id="donation">Demo donation</strong></div>
+        <div><span>Donor</span><strong id="donor">Demo donor</strong></div>
         <div><span>NGO</span><strong id="ngo">Demo NGO</strong></div>
         <div><span>Status</span><strong>Completed</strong></div>
         <div><span>Date</span><strong id="date"></strong></div>
@@ -47,13 +48,14 @@
   <script>
     const params = new URLSearchParams(location.search);
     document.getElementById('donation').textContent = params.get('donation') || 'Demo donation';
+    document.getElementById('donor').textContent = params.get('donor') || 'Demo donor';
     document.getElementById('ngo').textContent = params.get('ngo') || 'Demo NGO';
     document.getElementById('date').textContent = new Date().toLocaleDateString();
     const items = params.getAll('item');
     const quantities = params.getAll('quantity');
+    const escapeHtml = value => String(value).replace(/[<>&"]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;'}[char]));
     const rows = items.map((item, index) =>
-      '<tr><td>' + item.replace(/[<>&"]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;'}[char])) + '</td><td>' +
-      (quantities[index] || '').replace(/[<>&"]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;'}[char]) || '1') + '</td></tr>'
+      '<tr><td>' + escapeHtml(item) + '</td><td>' + escapeHtml(quantities[index] || '1') + '</td></tr>'
     );
     document.getElementById('items').innerHTML = rows.join('') || '<tr><td>Demo item</td><td>1</td></tr>';
   </script>
