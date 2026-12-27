@@ -50,6 +50,39 @@
   justify-self: start;
 }
 
+.upi-payment {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #cbd9cd;
+  border-radius: 12px;
+  background: #f7faf7;
+}
+
+.upi-payment h3,
+.upi-payment p {
+  margin: 0;
+}
+
+.upi-payment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.upi-payment-amount {
+  font-size: 24px;
+  font-weight: 800;
+  color: #183d2b;
+}
+
+.upi-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .admin-role-counts {
   display: flex;
   flex-wrap: wrap;

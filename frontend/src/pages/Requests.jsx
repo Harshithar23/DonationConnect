@@ -79,7 +79,7 @@ export function Requests() {
                     <strong>{request.ngo?.legalName}</strong>
                     <span><MapPin size={13}/>{request.location?.city || 'Location not listed'}</span>
                   </div>
-                  {request.donationType !== 'goods' && <div className="funding"><div><span>Target</span><strong>₹{(request.targetAmount || 0).toLocaleString('en-IN')}</strong><small>Money contributions are pledge records only; no online payment is processed.</small></div></div>}
+                  {request.donationType !== 'goods' && <div className="funding"><div><span>Target</span><strong>₹{(request.targetAmount || 0).toLocaleString('en-IN')}</strong><small>Money contributions support a simulated UPI demo; no real payment is processed.</small></div></div>}
                   {['approved', 'reserved'].includes(request.status) &&
                     <Link className="btn btn-primary request-donate" to={`/donate/${request._id}`}>Support this need <ArrowRight size={16}/></Link>
                   }
@@ -202,6 +202,9 @@ export function Donate() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showUpiPayment, setShowUpiPayment] = useState(false);
+  const [upiId, setUpiId] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('');
 
   useEffect(() => {
     const jobs = [api('/ngos/public')];
@@ -241,22 +244,24 @@ export function Donate() {
     }));
   }
 
-  async function submit(event) {
-    event.preventDefault();
+  function buildPayload() {
+    return {
+      ngoId: form.ngoId,
+      requestId: form.requestId || undefined,
+      type: form.type,
+      ...(form.type === 'money'
+        ? { amount: Number(form.amount) }
+        : {
+            pickup: { donorName: form.name, phone: form.phone, address: form.address, city: form.city, state: form.state, postalCode: form.postalCode },
+            items: form.items.filter(item => item.name.trim()).map(item => ({ ...item, quantity: Number(item.quantity) }))
+          })
+    };
+  }
+
+  async function createDonation(payload) {
     setBusy(true);
     setError('');
     try {
-      const payload = {
-        ngoId: form.ngoId,
-        requestId: form.requestId || undefined,
-        type: form.type,
-        ...(form.type === 'money'
-          ? { amount: Number(form.amount) }
-          : {
-              pickup: { donorName: form.name, phone: form.phone, address: form.address, city: form.city, state: form.state, postalCode: form.postalCode },
-              items: form.items.filter(item => item.name.trim()).map(item => ({ ...item, quantity: Number(item.quantity) }))
-            })
-      };
       const result = await api('/donations', { method: 'POST', body: JSON.stringify(payload) });
       setDonation(result.donation);
     } catch (submitError) {
@@ -264,6 +269,28 @@ export function Donate() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    if (form.type === 'money') {
+      setShowUpiPayment(true);
+      return;
+    }
+    await createDonation(buildPayload());
+  }
+
+  async function payWithUpi() {
+    if (!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/.test(upiId.trim())) {
+      setPaymentStatus('Enter a valid UPI ID, for example name@bank.');
+      return;
+    }
+    setPaymentStatus('processing');
+    await new Promise(resolve => window.setTimeout(resolve, 700));
+    setPaymentStatus('success');
+    setShowUpiPayment(false);
+    await createDonation(buildPayload());
   }
 
   const donationAmounts = Array.from({ length: 10 }, (_, index) => (index + 1) * 1000);
@@ -278,11 +305,19 @@ export function Donate() {
         {donation ? (
           <section className="pledge-panel" role="status">
             <div className="notice-icon"><Heart/></div>
-            <h2>Pledge recorded</h2>
+            <h2>{donation.type === 'money' ? 'Demo payment recorded' : 'Pledge recorded'}</h2>
             <p>{donation.type === 'money'
-              ? `Your INR ${Number(donation.amount).toLocaleString('en-IN')} pledge has been saved as a record. No payment was processed or confirmed.`
+              ? `A demo INR ${Number(donation.amount).toLocaleString('en-IN')} UPI payment was simulated. No real funds were transferred.`
               : 'Your goods pledge has been saved. The NGO can update its pickup and receipt milestones.'}</p>
             <p><strong>Reference:</strong> {donation._id}</p>
+            {donation.type === 'money' && (
+              <a className="btn btn-outline" href={`/demo-payment-receipt.html?${new URLSearchParams({
+                reference: donation._id,
+                amount: String(donation.amount),
+                upi: upiId,
+                ngo: ngos.find(ngo => ngo._id === donation.ngo?._id || ngo._id === donation.ngo)?.legalName || 'DonationConnect NGO'
+              }).toString()}`} target="_blank" rel="noreferrer">View demo payment receipt</a>
+            )}
             <Link className="btn btn-primary" to={`/tracking/${donation._id}`}>View donation tracking <ArrowRight size={17}/></Link>
           </section>
         ) : (
@@ -303,7 +338,7 @@ export function Donate() {
                 <div className="amount-options fixed-amount-options" role="group" aria-label="Choose a fixed pledge amount">
                   {donationAmounts.map(amount => <button key={amount} type="button" className={`amount-option${form.amount === String(amount) ? ' is-selected' : ''}`} aria-pressed={form.amount === String(amount)} onClick={() => setForm({ ...form, amount: String(amount) })}>₹{amount.toLocaleString('en-IN')}</button>)}
                 </div>
-                <span className="field-help">Choose one fixed pledge amount. This records a pledge only; online payment is not available.</span>
+                <span className="field-help">Choose one fixed amount, then continue to a clearly labeled simulated UPI payment.</span>
               </fieldset>
             ) : (
               <>
@@ -326,8 +361,26 @@ export function Donate() {
                 <label>Postal code <span className="required-mark" aria-hidden="true">*</span><input required minLength="3" maxLength="15" value={form.postalCode} onChange={event => setForm({ ...form, postalCode: event.target.value })}/></label>
               </>
             )}
+            {showUpiPayment && form.type === 'money' && (
+              <section className="upi-payment" aria-label="Demo UPI payment">
+                <div className="upi-payment-row">
+                  <div>
+                    <h3>UPI demo payment</h3>
+                    <p className="muted">No real payment will be made.</p>
+                  </div>
+                  <strong className="upi-payment-amount">₹{Number(form.amount).toLocaleString('en-IN')}</strong>
+                </div>
+                <label>UPI ID <span className="required-mark" aria-hidden="true">*</span><input required value={upiId} onChange={event => setUpiId(event.target.value)} placeholder="name@bank"/></label>
+                {paymentStatus && paymentStatus !== 'processing' && paymentStatus !== 'success' && <div className="form-alert" role="alert">{paymentStatus}</div>}
+                {paymentStatus === 'processing' && <div className="field-help">Processing demo UPI payment…</div>}
+                <div className="upi-payment-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy || paymentStatus === 'processing'} onClick={payWithUpi}>{paymentStatus === 'processing' ? 'Processing…' : 'Pay in demo'}</button>
+                  <button type="button" className="btn btn-outline" disabled={paymentStatus === 'processing'} onClick={() => setShowUpiPayment(false)}>Cancel</button>
+                </div>
+              </section>
+            )}
             {(error || requestTypeError) && <div className="form-alert" role="alert">{error || requestTypeError}</div>}
-            <button className="btn btn-primary" disabled={busy || !ngos.length || requestTypeMismatch}>{busy ? 'Saving pledge…' : 'Record pledge'} <ArrowRight size={17}/></button>
+            {!showUpiPayment && <button className="btn btn-primary" disabled={busy || !ngos.length || requestTypeMismatch}>{busy ? 'Saving…' : form.type === 'money' ? 'Continue to UPI payment' : 'Record pledge'} <ArrowRight size={17}/></button>}
           </form>
         )}
       </div>

@@ -165,7 +165,7 @@ export default function Tracking() {
               <div className="notice-icon"><ShieldCheck/></div>
               <strong>Transparent by design</strong>
               <p>{donation.type === 'money'
-                ? 'Money pledges are recorded here; no online payment is processed.'
+                ? 'Money pledges are recorded here; UPI payment is simulated and no real funds are processed.'
                 : 'This timeline records updates submitted by the owning NGO and is not independent proof of delivery.'}</p>
             </div>
             {donation.type === 'goods' && donation.pickup && (

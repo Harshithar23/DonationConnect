@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DonationConnect Demo UPI Receipt</title>
+  <style>
+    body { margin: 0; background: #f3f5f1; color: #17231c; font-family: Arial, sans-serif; }
+    main { width: min(680px, calc(100% - 32px)); margin: 32px auto; background: white; border: 1px solid #dbe2dc; border-radius: 12px; overflow: hidden; }
+    header { background: #183d2b; color: white; padding: 28px 36px; }
+    header h1 { margin: 6px 0 0; font-family: Georgia, serif; }
+    .demo { display: inline-block; margin-top: 12px; background: #f1c75b; color: #17231c; padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    section { padding: 28px 36px; }
+    .success { padding: 14px 16px; margin-bottom: 22px; border-left: 4px solid #2d8054; background: #edf7f1; }
+    dl { display: grid; grid-template-columns: 180px 1fr; gap: 14px 20px; margin: 0; }
+    dt { color: #68736b; } dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+    .amount { font-size: 32px; color: #183d2b; }
+    footer { padding: 18px 36px 28px; color: #68736b; font-size: 12px; }
+    @media (max-width: 600px) { dl { grid-template-columns: 1fr; gap: 4px; } dd { margin-bottom: 10px; } header, section, footer { padding-left: 22px; padding-right: 22px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span>DonationConnect</span>
+      <h1>UPI Payment Receipt</h1>
+      <span class="demo">DEMO ONLY — NO REAL PAYMENT</span>
+    </header>
+    <section>
+      <div class="success"><strong>Payment simulated successfully</strong></div>
+      <dl>
+        <dt>Amount</dt><dd class="amount" id="amount">₹0</dd>
+        <dt>Payment method</dt><dd>UPI (demo)</dd>
+        <dt>UPI ID</dt><dd id="upi">—</dd>
+        <dt>NGO</dt><dd id="ngo">—</dd>
+        <dt>Reference</dt><dd id="reference">—</dd>
+        <dt>Date</dt><dd id="date">—</dd>
+        <dt>Status</dt><dd>Demo successful</dd>
+      </dl>
+    </section>
+    <footer>This receipt documents only a simulated payment in the DonationConnect prototype. It is not an RBI, bank, PSP or UPI transaction record and no funds were transferred.</footer>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const amount = Number(params.get('amount') || 0);
+    document.getElementById('amount').textContent = `₹${amount.toLocaleString('en-IN')}`;
+    document.getElementById('upi').textContent = params.get('upi') || '—';
+    document.getElementById('ngo').textContent = params.get('ngo') || '—';
+    document.getElementById('reference').textContent = params.get('reference') || '—';
+    document.getElementById('date').textContent = new Date().toLocaleString();
+  </script>
+</body>
+</html>

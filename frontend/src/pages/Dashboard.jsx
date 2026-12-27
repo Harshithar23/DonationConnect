@@ -89,7 +89,7 @@ export default function Dashboard() {
         )}
 
         <div className="metric-grid">
-          <div className="metric-card"><span>Money pledges recorded</span><strong>₹{moneyTotal.toLocaleString('en-IN')}</strong><small>Records only; no payment is processed or confirmed.</small></div>
+          <div className="metric-card"><span>Money pledges recorded</span><strong>₹{moneyTotal.toLocaleString('en-IN')}</strong><small>UPI demo available; no real payment is processed.</small></div>
           <div className="metric-card"><span>Goods pledges</span><strong>{goodsCount}</strong><small>Items coordinated through the app.</small></div>
           {role === 'ngo' && <div className="metric-card"><span>Your donation requests</span><strong>{requests.length}</strong><small>Includes pending and published requests.</small></div>}
         </div>
@@ -109,7 +109,7 @@ export default function Dashboard() {
                   <div><strong>{request.title}</strong><small>{request.category} · {request.status?.replaceAll('_', ' ')}</small></div>
                 </div>
                 <p className="admin-description">{request.description}</p>
-                {request.donationType !== 'goods' && <small className="muted">Money target: ₹{Number(request.targetAmount || 0).toLocaleString('en-IN')} · pledges are not confirmed payments.</small>}
+                {request.donationType !== 'goods' && <small className="muted">Money target: ₹{Number(request.targetAmount || 0).toLocaleString('en-IN')} · UPI payment is simulated only.</small>}
                 <div className="admin-actions">
                   <button
                     className="btn btn-danger btn-small"
