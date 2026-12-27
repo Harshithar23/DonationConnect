@@ -274,6 +274,18 @@ export function Donate() {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    if (form.type === 'goods' && selectedRequest) {
+      const unmatched = (selectedRequest.goodsNeeded || []).some(needed => {
+        const remaining = Math.max(0, needed.quantity - (needed.quantityPledged || 0));
+        if (!remaining) return false;
+        const donated = form.items.find(item => item.name.trim().toLowerCase() === needed.item.trim().toLowerCase());
+        return !donated || Number(donated.quantity) !== remaining;
+      });
+      if (unmatched) {
+        setError('For goods requests, every remaining item quantity must be donated completely. Partial donations are not accepted.');
+        return;
+      }
+    }
     if (form.type === 'money') {
       setShowUpiPayment(true);
       return;
@@ -318,6 +330,7 @@ export function Donate() {
             {selectedRequest && <div className="selected-request"><strong>Supporting: {selectedRequest.title}</strong><span>{selectedRequest.ngo?.legalName}</span></div>}
             {selectedRequest && form.type === 'goods' && (
               <div className="field-help">
+                Complete fulfillment required: donate every remaining item in the exact quantity shown below.
                 Remaining goods needed: {(selectedRequest.goodsNeeded || []).map(item =>
                   `${item.item} — ${Math.max(0, item.quantity - (item.quantityPledged || 0))} ${item.unit || 'items'}`
                 ).join('; ') || 'No remaining goods'}
@@ -341,13 +354,13 @@ export function Donate() {
                   <strong>Goods to pledge</strong>
                   {form.items.map((item, index) => (
                     <div className="form-row" key={index}>
-                      <label>Item name <span className="required-mark" aria-hidden="true">*</span><input required maxLength="100" value={item.name} onChange={event => updateItem(index, 'name', event.target.value)} placeholder="e.g. notebooks"/></label>
-                      <label>Quantity <span className="required-mark" aria-hidden="true">*</span><input required type="number" min="1" step="1" value={item.quantity} onChange={event => updateItem(index, 'quantity', event.target.value)}/></label>
-                      <label>Unit <span className="required-mark" aria-hidden="true">*</span><input required maxLength="30" value={item.unit} onChange={event => updateItem(index, 'unit', event.target.value)}/></label>
-                      {form.items.length > 1 && <button type="button" className="btn btn-outline btn-small" aria-label={`Remove goods item ${index + 1}`} onClick={() => setForm(current => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))}><Trash2 size={15}/> Remove</button>}
+                      <label>Item name <span className="required-mark" aria-hidden="true">*</span><input required readOnly={Boolean(selectedRequest)} maxLength="100" value={item.name} onChange={event => updateItem(index, 'name', event.target.value)} placeholder="e.g. notebooks"/></label>
+                      <label>Quantity <span className="required-mark" aria-hidden="true">*</span><input required readOnly={Boolean(selectedRequest)} type="number" min="1" step="1" value={item.quantity} onChange={event => updateItem(index, 'quantity', event.target.value)}/></label>
+                      <label>Unit <span className="required-mark" aria-hidden="true">*</span><input required readOnly={Boolean(selectedRequest)} maxLength="30" value={item.unit} onChange={event => updateItem(index, 'unit', event.target.value)}/></label>
+                      {!selectedRequest && form.items.length > 1 && <button type="button" className="btn btn-outline btn-small" aria-label={`Remove goods item ${index + 1}`} onClick={() => setForm(current => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))}><Trash2 size={15}/> Remove</button>}
                     </div>
                   ))}
-                  <button type="button" className="btn btn-outline btn-small" onClick={() => setForm(current => ({ ...current, items: [...current.items, { name: '', quantity: 1, unit: 'items' }] }))}><Plus size={15}/> Add another item</button>
+                  {!selectedRequest && <button type="button" className="btn btn-outline btn-small" onClick={() => setForm(current => ({ ...current, items: [...current.items, { name: '', quantity: 1, unit: 'items' }] }))}><Plus size={15}/> Add another item</button>}
                 </div>
                 <label>Pickup address <span className="required-mark" aria-hidden="true">*</span><textarea required minLength="5" maxLength="500" rows="3" value={form.address} onChange={event => setForm({ ...form, address: event.target.value })}/></label>
                 <div className="form-row"><label>City <span className="required-mark" aria-hidden="true">*</span><input required maxLength="100" value={form.city} onChange={event => setForm({ ...form, city: event.target.value })}/></label><label>State <span className="required-mark" aria-hidden="true">*</span><input required maxLength="100" value={form.state} onChange={event => setForm({ ...form, state: event.target.value })}/></label></div>

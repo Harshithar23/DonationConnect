@@ -20,6 +20,23 @@ const secureReceiptUrl = z.string().url().refine(url => {
   if (normalized.startsWith('https://')) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(normalized);
 }, 'Receipt URLs must use HTTPS, or HTTP only for local loopback development.');
+export function validateRequestGoodsFulfillment(goodsNeeded, donatedItems) {
+  const donatedByName = new Map((donatedItems || []).map(item => [item.name.trim().toLowerCase(), item]));
+  for (const needed of goodsNeeded || []) {
+    const remaining = needed.quantity - (needed.quantityPledged || 0);
+    if (remaining <= 0) continue;
+    const donated = donatedByName.get(needed.item.trim().toLowerCase());
+    if (!donated) return { ok: false, message: `This request must be fulfilled completely. Please include ${needed.item}.` };
+    if (Number(donated.quantity) !== remaining) {
+      return { ok: false, message: `This request must be fulfilled completely. Donate exactly ${remaining} ${needed.unit || 'items'} of ${needed.item}.` };
+    }
+  }
+  for (const item of donatedItems || []) {
+    const needed = (goodsNeeded || []).find(candidate => candidate.item.trim().toLowerCase() === item.name.trim().toLowerCase());
+    if (!needed) return { ok: false, message: `The request does not include ${item.name}.` };
+  }
+  return { ok: true };
+}
 const trackingSchema = z.object({
   status: z.enum(['pickup_scheduled', 'collected', 'received', 'completed', 'disputed', 'cancelled']),
   note: z.string().trim().min(3).max(1000),
@@ -43,16 +60,8 @@ router.post('/', authenticate, allowRoles('individual','company','organization')
       if (!['approved', 'reserved'].includes(request.status)) return res.status(400).json({ message: 'This donation request is no longer accepting pledges.' });
       if (request.donationType !== 'both' && request.donationType !== data.type) return res.status(400).json({ message: `This request accepts ${request.donationType} donations only.` });
       if (data.type === 'goods') {
-        for (const item of data.items || []) {
-          const needed = request.goodsNeeded.find(neededItem =>
-            neededItem.item.trim().toLowerCase() === item.name.trim().toLowerCase()
-          );
-          if (!needed) return res.status(400).json({ message: `The request does not include ${item.name}.` });
-          const remaining = needed.quantity - (needed.quantityPledged || 0);
-          if (item.quantity > remaining) {
-            return res.status(409).json({ message: `Only ${remaining} ${needed.unit || 'items'} of ${needed.item} remain for this request.` });
-          }
-        }
+        const fulfillment = validateRequestGoodsFulfillment(request.goodsNeeded, data.items);
+        if (!fulfillment.ok) return res.status(409).json({ message: fulfillment.message });
       }
     }
 

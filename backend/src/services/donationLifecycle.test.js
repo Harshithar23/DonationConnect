@@ -10,9 +10,10 @@ test('goods donations advance through pickup and receipt milestones', () => {
   assert.deepEqual(donationTrackingStatuses('goods', 'pledged'), ['pickup_scheduled', 'disputed', 'cancelled']);
 });
 
-test('money donation pledges cannot be marked as received through tracking updates', () => {
+test('money donation pledges cannot be marked as received but can complete for receipts', () => {
   assert.equal(canTransitionDonation('money', 'pledged', 'received'), false);
-  assert.deepEqual(donationTrackingStatuses('money', 'pledged'), []);
+  assert.equal(canTransitionDonation('money', 'pledged', 'completed'), true);
+  assert.deepEqual(donationTrackingStatuses('money', 'pledged'), ['completed', 'disputed', 'cancelled']);
 });
 
 test('terminal donation statuses cannot be reopened through tracking', () => {
