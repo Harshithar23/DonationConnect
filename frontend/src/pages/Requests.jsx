@@ -310,14 +310,7 @@ export function Donate() {
               ? `A demo INR ${Number(donation.amount).toLocaleString('en-IN')} UPI payment was simulated. No real funds were transferred.`
               : 'Your goods pledge has been saved. The NGO can update its pickup and receipt milestones.'}</p>
             <p><strong>Reference:</strong> {donation._id}</p>
-            {donation.type === 'money' && (
-              <a className="btn btn-outline" href={`/demo-payment-receipt.html?${new URLSearchParams({
-                reference: donation._id,
-                amount: String(donation.amount),
-                upi: upiId,
-                ngo: ngos.find(ngo => ngo._id === donation.ngo?._id || ngo._id === donation.ngo)?.legalName || 'DonationConnect NGO'
-              }).toString()}`} target="_blank" rel="noreferrer">View demo payment receipt</a>
-            )}
+            {donation.type === 'money' && <p className="field-help">A receipt will be available after the NGO marks this demo payment as completed.</p>}
             <Link className="btn btn-primary" to={`/tracking/${donation._id}`}>View donation tracking <ArrowRight size={17}/></Link>
           </section>
         ) : (

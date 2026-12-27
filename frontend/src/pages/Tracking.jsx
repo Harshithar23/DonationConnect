@@ -22,6 +22,10 @@ const goodsTransitions = {
   received: ['completed', 'disputed']
 };
 
+const moneyTransitions = {
+  pledged: ['completed', 'disputed', 'cancelled']
+};
+
 function statusLabel(donation, status) {
   if (donation.type === 'money' && ['awaiting_payment_verification', 'confirmed'].includes(status)) {
     return 'Legacy status (not payment confirmation)';
@@ -53,7 +57,8 @@ export default function Tracking() {
       const result = await api(`/donations/${id}`);
       setDonation(result.donation);
       setReceiptUrl(result.donation.receiptUrl || '');
-      setNextStatus(goodsTransitions[result.donation.status]?.[0] || '');
+      const transitions = result.donation.type === 'goods' ? goodsTransitions : moneyTransitions;
+      setNextStatus(transitions[result.donation.status]?.[0] || '');
     } catch (loadError) {
       setError(loadError.message);
     }
@@ -75,7 +80,8 @@ export default function Tracking() {
       });
       setDonation(result.donation);
       setNote('');
-      setNextStatus(goodsTransitions[result.donation.status]?.[0] || '');
+      const transitions = result.donation.type === 'goods' ? goodsTransitions : moneyTransitions;
+      setNextStatus(transitions[result.donation.status]?.[0] || '');
       setNotice('Donation timeline updated.');
     } catch (updateError) {
       setError(updateError.message);
@@ -85,6 +91,13 @@ export default function Tracking() {
   }
 
   function demoReceiptUrl() {
+    if (donation.type === 'money') {
+      const params = new URLSearchParams();
+      params.set('reference', donation._id);
+      params.set('amount', String(donation.amount || 0));
+      params.set('ngo', donation.ngo?.legalName || 'Demo NGO');
+      return `${window.location.origin}/demo-payment-receipt.html?${params.toString()}`;
+    }
     const params = new URLSearchParams();
     params.set('donation', donation._id);
     params.set('ngo', donation.ngo?.legalName || 'Demo NGO');
@@ -109,8 +122,10 @@ export default function Tracking() {
   }
   if (!donation) return <main className="form-page"><div className="container narrow">Loading donation timeline…</div></main>;
 
-  const statuses = donation.type === 'goods' ? goodsTransitions[donation.status] || [] : [];
-  const canUpdateTimeline = user?.role === 'ngo' && donation.type === 'goods' && statuses.length > 0;
+  const statuses = donation.type === 'goods'
+    ? goodsTransitions[donation.status] || []
+    : moneyTransitions[donation.status] || [];
+  const canUpdateTimeline = user?.role === 'ngo' && statuses.length > 0;
 
   return (
     <main className="form-page">
@@ -124,8 +139,8 @@ export default function Tracking() {
           </div>
           <div className="tracking-heading-actions">
             <button className="btn btn-outline" onClick={load} disabled={busy}><RefreshCw size={16}/> Refresh</button>
-            <span className={`status-pill status-${donation.type === 'money' ? 'pledged' : donation.status}`}>
-              {donation.type === 'money' && !['cancelled', 'disputed'].includes(donation.status) ? 'Pledge record only' : statusLabel(donation, donation.status)}
+            <span className={`status-pill status-${donation.status}`}>
+              {statusLabel(donation, donation.status)}
             </span>
           </div>
         </div>
@@ -140,7 +155,7 @@ export default function Tracking() {
                 <p>{donation.type === 'money' ? `₹${Number(donation.amount).toLocaleString('en-IN')} money pledge` : `${donation.items?.length || 0} goods item types`}</p>
               </div>
             </div>
-            {donation.type === 'money' && <div className="form-alert">This is a pledge record only. DonationConnect has not processed or confirmed a payment.</div>}
+            {donation.type === 'money' && donation.status !== 'completed' && <div className="form-alert">This is a demo pledge record. The receipt is available only after completion.</div>}
             <div className="timeline">
               {(donation.tracking || []).map((item, index) => (
                 <div className="timeline-item" key={`${item.status}-${index}`}>
@@ -176,9 +191,11 @@ export default function Tracking() {
                 {donation.pickup.preferredDate && <small>Preferred: {new Date(donation.pickup.preferredDate).toLocaleDateString()}</small>}
               </div>
             )}
-            {donation.type === 'goods' && donation.receiptUrl && <a className="text-link" href={donation.receiptUrl} target="_blank" rel="noreferrer">View receipt reference ↗</a>}
-            {donation.type === 'goods' && (
-              <button className="btn btn-outline btn-small" type="button" onClick={openDemoReceipt}>Open demo receipt</button>
+            {donation.status === 'completed' && donation.receiptUrl && (
+              <>
+                <a className="text-link" href={donation.receiptUrl} target="_blank" rel="noreferrer">View receipt reference ↗</a>
+                <button className="btn btn-outline btn-small" type="button" onClick={openDemoReceipt}>Open demo receipt</button>
+              </>
             )}
             {canUpdateTimeline && (
               <form className="surface-form tracking-update-form" onSubmit={updateTracking}>

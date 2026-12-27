@@ -1,4 +1,7 @@
 const transitions = {
+  money: {
+    pledged: ['completed', 'disputed', 'cancelled']
+  },
   goods: {
     pledged: ['pickup_scheduled', 'disputed', 'cancelled'],
     pickup_scheduled: ['collected', 'disputed', 'cancelled'],
